@@ -32,6 +32,9 @@ void main() {
 
     expect(dataSource.guaMap['10'], contains('夬'));
 
+    expect(dataSource.guaScene.keys.toSet(), dataSource.guaMap.keys.toSet());
+    expect(dataSource.guaScene.values.every((s) => s.trim().isNotEmpty), isTrue);
+
     final yaoExplain = dataSource.yaoExplainGeneral['上爻']!;
     expect(yaoExplain.stage, '反思期');
     expect(yaoExplain.position, '最高位');

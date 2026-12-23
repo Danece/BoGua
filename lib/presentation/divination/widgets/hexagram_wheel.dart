@@ -263,6 +263,10 @@ class RingLayer extends StatelessWidget {
     ['●○○', '○○○', '○○●', '○●●', '●●●', '●●○'], // inner2（初爻）
   ];
 
+  /// 依 [ringIndex] 指定的裝飾字級：最內層（inner2）7、由內往外第二層
+  /// （inner）9；沒列到的層用預設 11。
+  static const Map<int, double> _innerFontSizes = {5: 7, 4: 9};
+
   @override
   Widget build(BuildContext context) {
     final radius = diameter / 2;
@@ -301,6 +305,8 @@ class RingLayer extends StatelessWidget {
               radius: contentRadius,
               // 6 個扇形區塊的正中央跟分隔線錯開 30°。
               angleDegrees: seg * 60.0 + 30.0,
+              // 內側兩層的環狀帶較窄，字級調小；其餘維持原本字級。
+              fontSize: _innerFontSizes[ringIndex] ?? 11,
             ),
         ],
       ),
@@ -316,10 +322,12 @@ class _DecorationLabel extends StatelessWidget {
     required this.text,
     required this.radius,
     required this.angleDegrees,
+    this.fontSize = 11,
   });
 
   final String text;
   final double radius;
+  final double fontSize;
 
   /// 圖案中 ●○ 之間的間距。最內層的環狀帶每格弧長約 39px，三個 11px
   /// 的符號加上兩段間距仍要放得下，所以不能再更大。
@@ -344,8 +352,8 @@ class _DecorationLabel extends StatelessWidget {
           padding: const EdgeInsets.only(left: _letterSpacing),
           child: Text(
             text,
-            style: const TextStyle(
-              fontSize: 11,
+            style: TextStyle(
+              fontSize: fontSize,
               height: 1,
               letterSpacing: _letterSpacing,
               fontWeight: FontWeight.bold,

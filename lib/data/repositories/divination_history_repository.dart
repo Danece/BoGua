@@ -43,6 +43,21 @@ class DivinationHistoryRepository {
     return DivinationRecord.fromMap(rows.first);
   }
 
+  /// 更新一筆紀錄的回評：準確度（1～5，null 為未評）與心得備註。
+  Future<void> updateReview(
+    String id, {
+    required int? accuracy,
+    required String? note,
+  }) async {
+    final db = await _databaseHelper.database;
+    await db.update(
+      DatabaseHelper.tableName,
+      {'accuracy': accuracy, 'note': note},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   Future<void> delete(String id) async {
     final db = await _databaseHelper.database;
     await db.delete(
@@ -76,6 +91,18 @@ class DivinationHistoryNotifier extends AsyncNotifier<List<DivinationRecord>> {
   Future<void> add(DivinationRecord record) async {
     final repository = ref.read(divinationHistoryRepositoryProvider);
     await repository.insert(record);
+    state = await AsyncValue.guard(repository.getAll);
+  }
+
+  /// 儲存回評後，同時重新整理列表與該筆的詳情查詢。
+  Future<void> review(
+    String id, {
+    required int? accuracy,
+    required String? note,
+  }) async {
+    final repository = ref.read(divinationHistoryRepositoryProvider);
+    await repository.updateReview(id, accuracy: accuracy, note: note);
+    ref.invalidate(divinationRecordProvider(id));
     state = await AsyncValue.guard(repository.getAll);
   }
 

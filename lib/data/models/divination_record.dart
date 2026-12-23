@@ -21,6 +21,8 @@ class DivinationRecord {
     required this.judgementText,
     required this.explanation,
     this.note,
+    this.question,
+    this.accuracy,
   });
 
   factory DivinationRecord.fromMap(Map<String, Object?> map) {
@@ -40,6 +42,8 @@ class DivinationRecord {
       judgementText: map['judgement_text']! as String,
       explanation: map['explanation']! as String,
       note: map['note'] as String?,
+      question: map['question'] as String?,
+      accuracy: map['accuracy'] as int?,
     );
   }
 
@@ -71,8 +75,35 @@ class DivinationRecord {
   /// 卦辭／爻辭的白話解釋。
   final String explanation;
 
-  /// 使用者自行輸入的備註；可為 null。
+  /// 使用者事後回評時寫下的心得備註；可為 null。
   final String? note;
+
+  /// 占卜前輸入的所問之事；沒填時為 null。
+  final String? question;
+
+  /// 事後回評的準確程度，1（不準）～ 5（非常準）；尚未回評時為 null。
+  final int? accuracy;
+
+  /// 回傳只更新回評欄位（[accuracy]、[note]）的新紀錄；傳入 null 代表
+  /// 清除該欄位。
+  DivinationRecord withReview({required int? accuracy, required String? note}) {
+    return DivinationRecord(
+      id: id,
+      createdAt: createdAt,
+      benGuaKey: benGuaKey,
+      benGuaName: benGuaName,
+      zhiGuaKey: zhiGuaKey,
+      zhiGuaName: zhiGuaName,
+      dongYaoIndexes: dongYaoIndexes,
+      yaosRaw: yaosRaw,
+      interpretation: interpretation,
+      judgementText: judgementText,
+      explanation: explanation,
+      note: note,
+      question: question,
+      accuracy: accuracy,
+    );
+  }
 
   Map<String, Object?> toMap() {
     return {
@@ -88,6 +119,8 @@ class DivinationRecord {
       'judgement_text': judgementText,
       'explanation': explanation,
       'note': note,
+      'question': question,
+      'accuracy': accuracy,
     };
   }
 
@@ -106,7 +139,9 @@ class DivinationRecord {
         other.interpretation == interpretation &&
         other.judgementText == judgementText &&
         other.explanation == explanation &&
-        other.note == note;
+        other.note == note &&
+        other.question == question &&
+        other.accuracy == accuracy;
   }
 
   @override
@@ -123,5 +158,7 @@ class DivinationRecord {
     judgementText,
     explanation,
     note,
+    question,
+    accuracy,
   );
 }

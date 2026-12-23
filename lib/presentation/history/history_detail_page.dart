@@ -11,6 +11,7 @@ import '../../data/repositories/divination_history_repository.dart';
 import '../../domain/logic/gua_calculator.dart';
 import '../../domain/logic/yao_explainer.dart';
 import '../divination/widgets/divination_result_view.dart';
+import '../shared_widgets/accuracy_stars.dart';
 import '../shared_widgets/confirm_dialog.dart';
 
 /// 占卜歷史紀錄詳情頁：把 [DivinationRecord] 重新組裝成
@@ -120,10 +121,14 @@ class _RecordDetailBody extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              _ReviewCard(record: record),
+              const SizedBox(height: 16),
               DivinationResultView(
                 result: result,
+                question: record.question,
                 guaCi: dataSource.guaCi,
                 guaDetail: dataSource.guaDetail,
+                guaScene: dataSource.guaScene,
                 guaYaoData: dataSource.guaYaoData,
                 calculator: calculator,
                 yaoExplanation: judgementYaoIndex == null
@@ -138,10 +143,6 @@ class _RecordDetailBody extends ConsumerWidget {
                         ),
                       ),
               ),
-              if (record.note != null) ...[
-                const SizedBox(height: 20),
-                _NoteSection(note: record.note!),
-              ],
             ],
           ),
         );
@@ -177,31 +178,151 @@ class _RecordDetailBody extends ConsumerWidget {
   }
 }
 
-class _NoteSection extends StatelessWidget {
-  const _NoteSection({required this.note});
+/// 事後回評：點星評準確度、寫下應驗情況的心得。每次變更立即存檔。
+class _ReviewCard extends ConsumerWidget {
+  const _ReviewCard({required this.record});
 
-  final String note;
+  final DivinationRecord record;
+
+  Future<void> _save(
+    BuildContext context,
+    WidgetRef ref, {
+    required int? accuracy,
+    required String? note,
+  }) async {
+    try {
+      await ref
+          .read(divinationHistoryProvider.notifier)
+          .review(record.id, accuracy: accuracy, note: note);
+    } catch (error) {
+      debugPrint('儲存回評失敗：$error');
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('儲存回評失敗，請稍後再試')));
+      }
+    }
+  }
+
+  Future<void> _editNote(BuildContext context, WidgetRef ref) async {
+    final controller = TextEditingController(text: record.note ?? '');
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('回評心得'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLines: 5,
+          minLines: 3,
+          maxLength: 300,
+          decoration: const InputDecoration(
+            hintText: '事情後來的發展如何？哪些地方應驗了？',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controller.text),
+            child: const Text('儲存'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (saved == null || !context.mounted) return;
+    final trimmed = saved.trim();
+    await _save(
+      context,
+      ref,
+      accuracy: record.accuracy,
+      note: trimmed.isEmpty ? null : trimmed,
+    );
+  }
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '📝 備註',
-          style: AppTextTheme.uiLabelStyle.copyWith(
-            color: AppColors.primaryGlow,
-            fontWeight: FontWeight.bold,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final accuracy = record.accuracy;
+    final note = record.note;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.resultGold.withValues(alpha: 0.4)),
+        color: AppColors.resultGold.withValues(alpha: 0.05),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.fact_check_outlined,
+                size: 18,
+                color: AppColors.resultGold,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '回評準確度',
+                style: AppTextTheme.uiLabelStyle.copyWith(
+                  color: AppColors.resultGold,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                accuracy == null ? '尚未回評' : kAccuracyLabels[accuracy - 1],
+                style: AppTextTheme.uiLabelStyle.copyWith(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          note,
-          style: AppTextTheme.uiLabelStyle.copyWith(
-            color: AppColors.textPrimary,
+          const SizedBox(height: 8),
+          AccuracyStars(
+            value: accuracy,
+            size: 32,
+            onChanged: (value) =>
+                _save(context, ref, accuracy: value, note: note),
           ),
-        ),
-      ],
+          const SizedBox(height: 12),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => _editNote(context, ref),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      note ?? '點此寫下事情後來的發展與應驗情況…',
+                      style: AppTextTheme.uiLabelStyle.copyWith(
+                        height: 1.6,
+                        color: note == null
+                            ? AppColors.textSecondary
+                            : AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.edit_outlined,
+                    size: 18,
+                    color: AppColors.textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

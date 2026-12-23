@@ -10,6 +10,7 @@ import '../../core/theme/app_text_theme.dart';
 import '../../data/models/divination_record.dart';
 import '../../data/repositories/divination_history_repository.dart';
 import '../../domain/logic/gua_calculator.dart';
+import '../shared_widgets/accuracy_stars.dart';
 import '../shared_widgets/confirm_dialog.dart';
 import '../shared_widgets/hexagram_glyph.dart';
 
@@ -240,6 +241,18 @@ class _HistoryCard extends StatelessWidget {
                           ],
                         ],
                       ),
+                      if (record.question != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          '問：${record.question}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextTheme.uiLabelStyle.copyWith(
+                            height: 1.4,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 2),
                       Row(
                         children: [
@@ -278,6 +291,16 @@ class _HistoryCard extends StatelessWidget {
                             ),
                         ],
                       ),
+                      const SizedBox(height: 8),
+                      record.accuracy == null
+                          ? Text(
+                              '待回評',
+                              style: AppTextTheme.uiLabelStyle.copyWith(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            )
+                          : AccuracyStars(value: record.accuracy, size: 16),
                     ],
                   ),
                 ),

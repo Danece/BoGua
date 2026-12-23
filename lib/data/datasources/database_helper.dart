@@ -19,7 +19,16 @@ class DatabaseHelper {
 
     return openDatabase(
       dbPath,
-      version: 1,
+      // v2：新增 question（所問之事）與 accuracy（事後回評準確度）。
+      version: 2,
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('ALTER TABLE $tableName ADD COLUMN question TEXT');
+          await db.execute(
+            'ALTER TABLE $tableName ADD COLUMN accuracy INTEGER',
+          );
+        }
+      },
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE $tableName (
@@ -34,7 +43,9 @@ class DatabaseHelper {
             interpretation TEXT NOT NULL,
             judgement_text TEXT NOT NULL,
             explanation TEXT NOT NULL,
-            note TEXT
+            note TEXT,
+            question TEXT,
+            accuracy INTEGER
           )
         ''');
       },

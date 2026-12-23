@@ -66,8 +66,24 @@ class _DivinationBodyState extends ConsumerState<_DivinationBody> {
   /// 結果區塊的位置錨點，結果出現後自動捲過去，不用使用者自己往下滑。
   final GlobalKey _resultKey = GlobalKey();
 
+  /// 所問之事。占卜當下的內容會跟結果一起存進歷史紀錄。
+  final TextEditingController _questionController = TextEditingController();
+
+  /// 這次結果對應的問題（結果出現當下的快照，之後再改輸入框不影響）。
+  String? _resultQuestion;
+
+  @override
+  void dispose() {
+    _questionController.dispose();
+    super.dispose();
+  }
+
   void _handleResult(DivinationResult result) {
-    setState(() => _result = result);
+    final question = _questionController.text.trim();
+    setState(() {
+      _result = result;
+      _resultQuestion = question.isEmpty ? null : question;
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final resultContext = _resultKey.currentContext;
@@ -91,6 +107,7 @@ class _DivinationBodyState extends ConsumerState<_DivinationBody> {
       interpretation: result.interpretation,
       judgementText: result.judgementExplain,
       explanation: widget.dataSource.guaCi[result.benGuaKey]?.explain ?? '',
+      question: _resultQuestion,
     );
 
     // 寫入歷史紀錄是次要的附帶效果，失敗（例如 sqflite 在 Web 平台
@@ -105,8 +122,13 @@ class _DivinationBodyState extends ConsumerState<_DivinationBody> {
     );
   }
 
+  /// 重置轉盤時一併清空問題，讓下一次占問從空白開始。
   void _handleReset() {
-    setState(() => _result = null);
+    _questionController.clear();
+    setState(() {
+      _result = null;
+      _resultQuestion = null;
+    });
   }
 
   /// 只有一/二/四/五爻變時才有單一判斷爻位，才能交給 [YaoExplainer] 解釋；
@@ -140,6 +162,13 @@ class _DivinationBodyState extends ConsumerState<_DivinationBody> {
           const _TitleSection(),
           const SizedBox(height: 16),
           const _InstructionPanel(),
+          const SizedBox(height: 16),
+          _QuestionField(
+            controller: _questionController,
+            // 結果出來後鎖定問題，避免使用者誤以為改字會改變結果；
+            // 按中央「重置」後才會清空並重新開放輸入。
+            enabled: result == null,
+          ),
           const SizedBox(height: 40),
           Center(
             child: ConstrainedBox(
@@ -164,6 +193,8 @@ class _DivinationBodyState extends ConsumerState<_DivinationBody> {
             DivinationResultView(
               key: _resultKey,
               result: result,
+              question: _resultQuestion,
+              guaScene: widget.dataSource.guaScene,
               guaCi: widget.dataSource.guaCi,
               guaDetail: widget.dataSource.guaDetail,
               guaYaoData: widget.dataSource.guaYaoData,
@@ -198,6 +229,55 @@ class _TitleSection extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 所問之事的輸入框（選填）。
+class _QuestionField extends StatelessWidget {
+  const _QuestionField({required this.controller, required this.enabled});
+
+  final TextEditingController controller;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      enabled: enabled,
+      maxLength: 60,
+      maxLines: null,
+      textInputAction: TextInputAction.done,
+      onTapOutside: (_) => FocusScope.of(context).unfocus(),
+      style: AppTextTheme.uiLabelStyle.copyWith(
+        fontSize: 15,
+        color: AppColors.textPrimary,
+      ),
+      decoration: InputDecoration(
+        labelText: '所問之事（選填）',
+        hintText: '例如：這次轉職是否順利？',
+        prefixIcon: const Icon(Icons.edit_note, color: AppColors.primaryGlow),
+        counterStyle: const TextStyle(color: AppColors.textSecondary),
+        filled: true,
+        fillColor: AppColors.primaryGlow.withValues(alpha: 0.05),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: AppColors.primaryGlow.withValues(alpha: 0.35),
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.primaryGlow),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: AppColors.primaryGlow.withValues(alpha: 0.15),
+          ),
+        ),
+      ),
     );
   }
 }

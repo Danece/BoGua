@@ -113,4 +113,27 @@ void main() {
 
     expect(await repository.getAll(), isEmpty);
   });
+
+  test('所問之事與回評準確度可存取，updateReview 只改回評欄位', () async {
+    final repository = DivinationHistoryRepository();
+    final record = DivinationRecord.fromMap({
+      ..._buildRecord().toMap(),
+      'question': '這次轉職是否順利？',
+    });
+    await repository.insert(record);
+    expect((await repository.getById(record.id))!.question, '這次轉職是否順利？');
+    expect((await repository.getById(record.id))!.accuracy, isNull);
+
+    await repository.updateReview(record.id, accuracy: 4, note: '大致應驗');
+    final reviewed = (await repository.getById(record.id))!;
+    expect(reviewed.accuracy, 4);
+    expect(reviewed.note, '大致應驗');
+    expect(reviewed.question, '這次轉職是否順利？');
+    expect(reviewed.benGuaKey, record.benGuaKey);
+
+    await repository.updateReview(record.id, accuracy: null, note: null);
+    final cleared = (await repository.getById(record.id))!;
+    expect(cleared.accuracy, isNull);
+    expect(cleared.note, isNull);
+  });
 }

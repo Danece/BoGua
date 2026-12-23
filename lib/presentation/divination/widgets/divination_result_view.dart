@@ -24,11 +24,19 @@ class DivinationResultView extends StatefulWidget {
     required this.guaYaoData,
     required this.calculator,
     this.guaDetail = const {},
+    this.guaScene = const {},
+    this.question,
     this.yaoExplanation,
   });
 
   final DivinationResult result;
   final Map<String, GuaCi> guaCi;
+
+  /// 卦代碼 → 意境描繪；查不到就不顯示意境區塊。
+  final Map<String, String> guaScene;
+
+  /// 這次占卜的所問之事；沒填時為 null。
+  final String? question;
 
   /// 卦的延伸解說；查不到的卦就只顯示卦辭與白話解釋。
   final Map<String, GuaDetail> guaDetail;
@@ -79,7 +87,9 @@ class _DivinationResultViewState extends State<DivinationResultView>
           children: [
             _SummaryCard(
               result: result,
+              question: widget.question,
               guaDetail: widget.guaDetail,
+              guaScene: widget.guaScene,
               yaoExplanation: widget.yaoExplanation,
             ),
             const SizedBox(height: 12),
@@ -124,24 +134,36 @@ class _DivinationResultViewState extends State<DivinationResultView>
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({
     required this.result,
+    required this.question,
     required this.guaDetail,
+    required this.guaScene,
     required this.yaoExplanation,
   });
 
   final DivinationResult result;
+  final String? question;
   final Map<String, GuaDetail> guaDetail;
+  final Map<String, String> guaScene;
   final YaoExplanation? yaoExplanation;
 
   @override
   Widget build(BuildContext context) {
     final moving = result.dongYaoIndexes.toSet();
     final zhiName = result.zhiGuaName;
+    final benScene = guaScene[result.benGuaKey];
+    final zhiScene = result.zhiGuaKey == null
+        ? null
+        : guaScene[result.zhiGuaKey!];
 
     return _Panel(
       highlighted: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (question != null) ...[
+            _QuestionHeader(question: question!),
+            const SizedBox(height: 16),
+          ],
           // ── 卦象：本卦 → 之卦 ──
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -192,6 +214,13 @@ class _SummaryCard extends StatelessWidget {
               ],
             ),
           ),
+          if (benScene != null) ...[
+            const SizedBox(height: 16),
+            _SceneBlock(
+              scene: benScene,
+              followUp: zhiScene,
+            ),
+          ],
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Divider(height: 1, color: Color(0x3339FFE2)),
@@ -205,6 +234,180 @@ class _SummaryCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _QuestionHeader extends StatelessWidget {
+  const _QuestionHeader({required this.question});
+
+  final String question;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _Caption('所問之事'),
+        const SizedBox(height: 4),
+        Text(
+          question,
+          style: AppTextTheme.guaTitleStyle.copyWith(
+            fontSize: 19,
+            letterSpacing: 1,
+            height: 1.5,
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 意境描繪：像一幅裱框的題畫——四角金色框角、中央「◆ 卦境 ◆」題字、
+/// 置中的楷體文字；有之卦時以「▾ 走向」轉折，接著描寫事態變化後的景象。
+class _SceneBlock extends StatelessWidget {
+  const _SceneBlock({required this.scene, this.followUp});
+
+  final String scene;
+  final String? followUp;
+
+  @override
+  Widget build(BuildContext context) {
+    final sceneStyle = AppTextTheme.guaCiStyle.copyWith(
+      fontSize: 16,
+      height: 1.9,
+      letterSpacing: 1,
+      color: AppColors.textPrimary.withValues(alpha: 0.92),
+    );
+
+    return CustomPaint(
+      painter: _CornerFramePainter(
+        color: AppColors.resultGold.withValues(alpha: 0.75),
+      ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(0, -0.6),
+            radius: 1.2,
+            colors: [
+              AppColors.resultGold.withValues(alpha: 0.09),
+              AppColors.resultGold.withValues(alpha: 0.0),
+            ],
+          ),
+        ),
+        child: Column(
+          children: [
+            const _SceneTitle('卦境'),
+            const SizedBox(height: 8),
+            Text(scene, style: sceneStyle, textAlign: TextAlign.center),
+            if (followUp != null) ...[
+              const SizedBox(height: 12),
+              Icon(
+                Icons.keyboard_double_arrow_down_rounded,
+                size: 18,
+                color: AppColors.resultGold.withValues(alpha: 0.6),
+              ),
+              const SizedBox(height: 4),
+              const _SceneTitle('走向'),
+              const SizedBox(height: 8),
+              Text(
+                followUp!,
+                style: sceneStyle.copyWith(
+                  color: AppColors.textPrimary.withValues(alpha: 0.75),
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 置中的題字：兩側漸淡的細線夾著「◆ 標題 ◆」。
+class _SceneTitle extends StatelessWidget {
+  const _SceneTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final gold = AppColors.resultGold;
+    Widget line(bool leading) => Expanded(
+          child: Container(
+            height: 1,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: leading
+                    ? [gold.withValues(alpha: 0), gold.withValues(alpha: 0.6)]
+                    : [gold.withValues(alpha: 0.6), gold.withValues(alpha: 0)],
+              ),
+            ),
+          ),
+        );
+
+    return Row(
+      children: [
+        line(true),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Text(
+            '◆  $text  ◆',
+            style: AppTextTheme.uiLabelStyle.copyWith(
+              fontSize: 12,
+              letterSpacing: 3,
+              color: gold,
+            ),
+          ),
+        ),
+        line(false),
+      ],
+    );
+  }
+}
+
+/// 在區塊四角畫 L 形框角，取代整圈邊框，讓意境區像裱框的畫。
+class _CornerFramePainter extends CustomPainter {
+  const _CornerFramePainter({required this.color});
+
+  final Color color;
+
+  static const double _arm = 16;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.square;
+    final w = size.width;
+    final h = size.height;
+    final path = Path()
+      // 左上
+      ..moveTo(0, _arm)
+      ..lineTo(0, 0)
+      ..lineTo(_arm, 0)
+      // 右上
+      ..moveTo(w - _arm, 0)
+      ..lineTo(w, 0)
+      ..lineTo(w, _arm)
+      // 右下
+      ..moveTo(w, h - _arm)
+      ..lineTo(w, h)
+      ..lineTo(w - _arm, h)
+      // 左下
+      ..moveTo(_arm, h)
+      ..lineTo(0, h)
+      ..lineTo(0, h - _arm);
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CornerFramePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _HexagramTile extends StatelessWidget {

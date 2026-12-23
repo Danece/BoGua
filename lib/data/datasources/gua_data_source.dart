@@ -10,7 +10,7 @@ import '../models/yao_explain.dart';
 
 /// 讀取 assets/data/ 底下的 64 卦靜態資料（JSON）並解析成型別化的記憶體結構。
 ///
-/// 呼叫 [loadAll] 一次讀取全部 8 個檔案並快取結果；之後透過 [guaCi]、
+/// 呼叫 [loadAll] 一次讀取全部 9 個檔案並快取結果；之後透過 [guaCi]、
 /// [guaYaoData] 等 getter 存取都是直接讀快取，不會重複觸發 I/O。
 class GuaDataSource {
   static const String _guaCiPath = 'assets/data/gua_ci.json';
@@ -22,10 +22,12 @@ class GuaDataSource {
   static const String _wheelSegmentsPath = 'assets/data/wheel_segments.json';
   static const String _guaDetailPath = 'assets/data/gua_detail.json';
   static const String _yaoDetailPath = 'assets/data/yao_detail.json';
+  static const String _guaScenePath = 'assets/data/gua_scene.json';
 
   Map<String, GuaCi>? _guaCi;
   Map<String, GuaDetail>? _guaDetail;
   Map<String, Map<String, YaoDetail>>? _yaoDetail;
+  Map<String, String>? _guaScene;
   Map<String, List<String>>? _guaYaoData;
   Map<String, String>? _guaMap;
   Map<String, YaoExplain>? _yaoExplainGeneral;
@@ -44,6 +46,9 @@ class GuaDataSource {
   /// 64 卦代碼 → 爻位（"上爻" ~ "初爻"）→ 該爻的專屬解說。
   Map<String, Map<String, YaoDetail>> get yaoDetail =>
       _requireLoaded(_yaoDetail);
+
+  /// 64 卦代碼 → 意境描繪（一段描寫卦象氛圍的文字）。
+  Map<String, String> get guaScene => _requireLoaded(_guaScene);
 
   /// 64 卦代碼 → 六爻爻辭，索引 0 = 上爻 ... 5 = 初爻。
   Map<String, List<String>> get guaYaoData => _requireLoaded(_guaYaoData);
@@ -68,7 +73,7 @@ class GuaDataSource {
     return value;
   }
 
-  /// 一次讀取全部 8 個 JSON 檔並快取；重複呼叫不會重新讀取。
+  /// 一次讀取全部 9 個 JSON 檔並快取；重複呼叫不會重新讀取。
   Future<void> loadAll() async {
     if (isLoaded) return;
 
@@ -81,6 +86,7 @@ class GuaDataSource {
       _loadJsonMap(_wheelSegmentsPath),
       _loadJsonMap(_guaDetailPath),
       _loadJsonMap(_yaoDetailPath),
+      _loadJsonMap(_guaScenePath),
     ]);
 
     final guaCiJson = rawJsons[0];
@@ -91,6 +97,7 @@ class GuaDataSource {
     final wheelSegmentsJson = rawJsons[5];
     final guaDetailJson = rawJsons[6];
     final yaoDetailJson = rawJsons[7];
+    _guaScene = rawJsons[8].map((key, value) => MapEntry(key, value as String));
 
     _yaoDetail = yaoDetailJson.map(
       (guaKey, yaos) => MapEntry(
