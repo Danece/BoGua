@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_theme.dart';
 import '../../../data/models/gua_ci.dart';
+import '../../../data/models/gua_detail.dart';
 import '../../../domain/logic/gua_calculator.dart';
 import '../../../domain/logic/yao_explainer.dart';
 
@@ -18,11 +19,15 @@ class DivinationResultView extends StatefulWidget {
     required this.guaCi,
     required this.guaYaoData,
     required this.calculator,
+    this.guaDetail = const {},
     this.yaoExplanation,
   });
 
   final DivinationResult result;
   final Map<String, GuaCi> guaCi;
+
+  /// 卦的延伸解說；查不到的卦就只顯示卦辭與白話解釋。
+  final Map<String, GuaDetail> guaDetail;
   final Map<String, List<String>> guaYaoData;
   final GuaCalculator calculator;
 
@@ -86,6 +91,8 @@ class _DivinationResultViewState extends State<DivinationResultView>
                   result.benGuaKey,
                 ),
                 guaCi: widget.guaCi[result.benGuaKey],
+                detail: widget.guaDetail[result.benGuaKey],
+                fortuneInitiallyExpanded: true,
                 yaoTexts: widget.guaYaoData[result.benGuaKey],
                 // 本卦：動爻位置標示為醒目色。
                 highlightedYaoIndexes: result.dongYaoIndexes.toSet(),
@@ -103,6 +110,7 @@ class _DivinationResultViewState extends State<DivinationResultView>
                     result.zhiGuaKey!,
                   ),
                   guaCi: widget.guaCi[result.zhiGuaKey!],
+                  detail: widget.guaDetail[result.zhiGuaKey!],
                   yaoTexts: widget.guaYaoData[result.zhiGuaKey!],
                   // 之卦：未變的爻才標示為醒目色（原網頁邏輯）。
                   highlightedYaoIndexes: {
@@ -112,7 +120,11 @@ class _DivinationResultViewState extends State<DivinationResultView>
                 ),
               ],
               const SizedBox(height: 20),
-              _LabeledText(emoji: '🎯', label: '占法', text: result.interpretation),
+              _LabeledText(
+                emoji: '🎯',
+                label: '占法',
+                text: result.interpretation,
+              ),
               const SizedBox(height: 12),
               _LabeledText(
                 emoji: '📜',
@@ -140,8 +152,10 @@ class _GuaSection extends StatelessWidget {
     required this.guaName,
     required this.trigramSymbols,
     required this.guaCi,
+    required this.detail,
     required this.yaoTexts,
     required this.highlightedYaoIndexes,
+    this.fortuneInitiallyExpanded = false,
   });
 
   final String emoji;
@@ -150,6 +164,8 @@ class _GuaSection extends StatelessWidget {
   final String guaName;
   final List<String> trigramSymbols;
   final GuaCi? guaCi;
+  final GuaDetail? detail;
+  final bool fortuneInitiallyExpanded;
   final List<String>? yaoTexts;
   final Set<int> highlightedYaoIndexes;
 
@@ -169,11 +185,24 @@ class _GuaSection extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          '上卦 ${trigramSymbols[0]}　下卦 ${trigramSymbols[1]}',
+          [
+            if (detail != null) '第 ${detail!.order} 卦',
+            '上卦 ${trigramSymbols[0]}　下卦 ${trigramSymbols[1]}',
+          ].join('　'),
           style: AppTextTheme.uiLabelStyle.copyWith(
             color: AppColors.textSecondary,
           ),
         ),
+        if (detail != null && detail!.keywords.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final keyword in detail!.keywords) _KeywordChip(keyword),
+            ],
+          ),
+        ],
         if (guaCi != null) ...[
           const SizedBox(height: 12),
           Text(
@@ -186,6 +215,16 @@ class _GuaSection extends StatelessWidget {
             style: AppTextTheme.uiLabelStyle.copyWith(
               color: AppColors.textPrimary,
             ),
+          ),
+        ],
+        if (detail != null) ...[
+          const SizedBox(height: 12),
+          _DetailParagraph(label: '象曰', text: detail!.xiang, quote: true),
+          _DetailParagraph(label: '卦象', text: detail!.image),
+          _DetailParagraph(label: '卦義', text: detail!.meaning),
+          _FortunePanel(
+            fortune: detail!.fortune,
+            initiallyExpanded: fortuneInitiallyExpanded,
           ),
         ],
         if (yaoTexts != null) ...[
@@ -207,6 +246,135 @@ class _GuaSection extends StatelessWidget {
             ),
         ],
       ],
+    );
+  }
+}
+
+class _KeywordChip extends StatelessWidget {
+  const _KeywordChip(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.primaryGlow.withValues(alpha: 0.6)),
+      ),
+      child: Text(
+        text,
+        style: AppTextTheme.uiLabelStyle.copyWith(
+          fontSize: 12,
+          color: AppColors.primaryGlow,
+        ),
+      ),
+    );
+  }
+}
+
+/// 一段帶小標的延伸解說（象曰／卦象／卦義）。
+class _DetailParagraph extends StatelessWidget {
+  const _DetailParagraph({
+    required this.label,
+    required this.text,
+    this.quote = false,
+  });
+
+  final String label;
+  final String text;
+
+  /// 古文原文以金色呈現，與卦辭一致。
+  final bool quote;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '【$label】',
+            style: AppTextTheme.uiLabelStyle.copyWith(
+              color: AppColors.primaryGlow,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            text,
+            style: quote
+                ? AppTextTheme.guaCiStyle.copyWith(color: _kJudgementGold)
+                : AppTextTheme.uiLabelStyle.copyWith(
+                    color: AppColors.textPrimary,
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 事業／感情／財運／健康／學業的分項指引，可收合以免畫面過長。
+class _FortunePanel extends StatelessWidget {
+  const _FortunePanel({required this.fortune, required this.initiallyExpanded});
+
+  final GuaFortune fortune;
+  final bool initiallyExpanded;
+
+  @override
+  Widget build(BuildContext context) {
+    // 外層結果卡片有半透明底色，ExpansionTile 的點擊水波紋必須畫在
+    // 自己的 Material 上才看得見。
+    return Material(
+      type: MaterialType.transparency,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: initiallyExpanded,
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(bottom: 4),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          iconColor: AppColors.primaryGlow,
+          collapsedIconColor: AppColors.primaryGlow,
+          title: Text(
+            '【分項指引】',
+            style: AppTextTheme.uiLabelStyle.copyWith(
+              color: AppColors.primaryGlow,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          children: [
+            for (final (label, text) in fortune.entries)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: AppTextTheme.uiLabelStyle.copyWith(
+                        color: _kJudgementGold,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        text,
+                        style: AppTextTheme.uiLabelStyle.copyWith(
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -239,9 +407,7 @@ class _MovingYaoSection extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            result.dongYaoIndexes
-                .map((i) => result.yaosRaw[i])
-                .join('　'),
+            result.dongYaoIndexes.map((i) => result.yaosRaw[i]).join('　'),
             style: const TextStyle(fontSize: 12, color: Colors.grey),
           ),
         ],
@@ -299,10 +465,7 @@ class _ActionItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final isFeasible = text.startsWith('【可行】');
     final isInfeasible = text.startsWith('【不宜】');
-    final label = text
-        .replaceFirst('【可行】', '')
-        .replaceFirst('【不宜】', '')
-        .trim();
+    final label = text.replaceFirst('【可行】', '').replaceFirst('【不宜】', '').trim();
 
     final icon = isFeasible
         ? Icons.check_circle

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../data/models/yao_detail.dart';
 import '../../data/models/yao_explain.dart';
 import 'gua_calculator.dart' show kYaoNames;
 
@@ -38,20 +39,46 @@ class YaoExplanation {
   final List<String> actionItems;
 }
 
-/// 1:1 移植自原網頁 yijing-divination-final.html 的 `getYaoExplanation()`
-/// 邏輯：先用爻位索引查通用階段資料，再依爻辭關鍵字判斷吉凶象。
+/// 先用爻位索引查通用階段資料，再取該卦該爻的專屬解說
+/// （yao_detail.json）。查不到專屬解說時，才退回原網頁
+/// yijing-divination-final.html `getYaoExplanation()` 的做法：依爻辭
+/// 關鍵字套用固定的吉凶模板。
 class YaoExplainer {
-  const YaoExplainer({required this.yaoExplainGeneral});
+  const YaoExplainer({
+    required this.yaoExplainGeneral,
+    this.yaoDetail = const {},
+  });
 
   /// 爻位（"上爻" ~ "初爻"）→ 通用階段解釋，來自 yao_explain_general.json。
   final Map<String, YaoExplain> yaoExplainGeneral;
 
-  /// [yaoIndex] 為爻位索引（0=上爻...5=初爻），[yaoText] 為該爻的爻辭文字。
-  YaoExplanation explain({required int yaoIndex, required String yaoText}) {
+  /// 卦代碼 → 爻位 → 專屬解說，來自 yao_detail.json。
+  final Map<String, Map<String, YaoDetail>> yaoDetail;
+
+  /// [yaoIndex] 為爻位索引（0=上爻...5=初爻），[yaoText] 為該爻的爻辭文字，
+  /// [guaKey] 為該爻所屬的卦（本卦或之卦，見 [judgementGuaKeyFor]）。
+  YaoExplanation explain({
+    required int yaoIndex,
+    required String yaoText,
+    String? guaKey,
+  }) {
     final yaoName = kYaoNames[yaoIndex];
     final general = yaoExplainGeneral[yaoName];
     if (general == null) {
       throw ArgumentError('找不到「$yaoName」的爻位通用解釋資料');
+    }
+
+    final detail = guaKey == null ? null : yaoDetail[guaKey]?[yaoName];
+    if (detail != null) {
+      return YaoExplanation(
+        stage: general.stage,
+        position: general.position,
+        meaning: general.meaning,
+        advice: general.advice,
+        judgementLabel: detail.label,
+        judgementText: detail.meaning,
+        actionItems: detail.advice,
+      );
     }
 
     final category = _classify(yaoText);

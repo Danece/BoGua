@@ -19,6 +19,17 @@ void main() {
 
     expect(dataSource.guaYaoData['10'], hasLength(6));
 
+    // 延伸解說涵蓋全部 64 卦，且序卦 1–64 各出現一次。
+    expect(dataSource.guaDetail.keys.toSet(), dataSource.guaMap.keys.toSet());
+    expect(dataSource.guaDetail.values.map((d) => d.order).toSet(), {
+      for (var i = 1; i <= 64; i++) i,
+    });
+    final guaDetail = dataSource.guaDetail['10']!;
+    expect(guaDetail.order, 43);
+    expect(guaDetail.xiang, contains('夬'));
+    expect(guaDetail.keywords, isNotEmpty);
+    expect(guaDetail.fortune.entries, hasLength(5));
+
     expect(dataSource.guaMap['10'], contains('夬'));
 
     final yaoExplain = dataSource.yaoExplainGeneral['上爻']!;

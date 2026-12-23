@@ -117,6 +117,25 @@ int? judgementYaoIndexFor(List<int> dongYaoIndexes) {
   }
 }
 
+/// 判斷依據的爻屬於哪一卦：一／二爻變取本卦爻辭，四／五爻變取之卦爻辭
+/// （與 [GuaCalculator._interpret] 一致）；沒有單一判斷爻時回傳 null。
+String? judgementGuaKeyFor({
+  required List<int> dongYaoIndexes,
+  required String benGuaKey,
+  required String? zhiGuaKey,
+}) {
+  switch (dongYaoIndexes.length) {
+    case 1:
+    case 2:
+      return benGuaKey;
+    case 4:
+    case 5:
+      return zhiGuaKey;
+    default:
+      return null;
+  }
+}
+
 List<int> _unchangedIndexesOf(List<int> dongYaoIndexes) {
   return [
     for (var i = 0; i < 6; i++)

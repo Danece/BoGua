@@ -58,6 +58,7 @@ class _DivinationBodyState extends ConsumerState<_DivinationBody> {
 
   late final YaoExplainer _yaoExplainer = YaoExplainer(
     yaoExplainGeneral: widget.dataSource.yaoExplainGeneral,
+    yaoDetail: widget.dataSource.yaoDetail,
   );
 
   DivinationResult? _result;
@@ -107,6 +108,11 @@ class _DivinationBodyState extends ConsumerState<_DivinationBody> {
     return _yaoExplainer.explain(
       yaoIndex: yaoIndex,
       yaoText: result.judgementExplain,
+      guaKey: judgementGuaKeyFor(
+        dongYaoIndexes: result.dongYaoIndexes,
+        benGuaKey: result.benGuaKey,
+        zhiGuaKey: result.zhiGuaKey,
+      ),
     );
   }
 
@@ -145,6 +151,7 @@ class _DivinationBodyState extends ConsumerState<_DivinationBody> {
             DivinationResultView(
               result: result,
               guaCi: widget.dataSource.guaCi,
+              guaDetail: widget.dataSource.guaDetail,
               guaYaoData: widget.dataSource.guaYaoData,
               calculator: _calculator,
               yaoExplanation: _yaoExplanationFor(result),

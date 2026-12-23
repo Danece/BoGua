@@ -108,6 +108,7 @@ class _RecordDetailBody extends ConsumerWidget {
         );
         final yaoExplainer = YaoExplainer(
           yaoExplainGeneral: dataSource.yaoExplainGeneral,
+          yaoDetail: dataSource.yaoDetail,
         );
 
         final result = _resultFromRecord(record);
@@ -121,6 +122,7 @@ class _RecordDetailBody extends ConsumerWidget {
               DivinationResultView(
                 result: result,
                 guaCi: dataSource.guaCi,
+                guaDetail: dataSource.guaDetail,
                 guaYaoData: dataSource.guaYaoData,
                 calculator: calculator,
                 yaoExplanation: judgementYaoIndex == null
@@ -128,6 +130,11 @@ class _RecordDetailBody extends ConsumerWidget {
                     : yaoExplainer.explain(
                         yaoIndex: judgementYaoIndex,
                         yaoText: record.judgementText,
+                        guaKey: judgementGuaKeyFor(
+                          dongYaoIndexes: record.dongYaoIndexes,
+                          benGuaKey: record.benGuaKey,
+                          zhiGuaKey: record.zhiGuaKey,
+                        ),
                       ),
               ),
               if (record.note != null) ...[
