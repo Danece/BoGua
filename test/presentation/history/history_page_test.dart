@@ -97,7 +97,7 @@ void main() {
     expect(find.text('大過卦'), findsOneWidget);
     expect(find.text('2026/01/02 15:30'), findsOneWidget);
     expect(find.text('動爻：五爻、三爻'), findsOneWidget);
-    expect(find.text('→ 變卦：小畜卦'), findsOneWidget);
+    expect(find.text('變卦：小畜卦'), findsOneWidget);
   });
 
   testWidgets('無動爻時顯示「無動爻」', (tester) async {
@@ -135,7 +135,7 @@ void main() {
     await tester.drag(find.text('大過卦'), const Offset(-500, 0));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('確定'));
+    await tester.tap(find.widgetWithText(FilledButton, '刪除'));
     await tester.pumpAndSettle();
 
     expect(find.text('大過卦'), findsNothing);
@@ -153,7 +153,7 @@ void main() {
 
     expect(find.text('清空全部紀錄'), findsOneWidget);
 
-    await tester.tap(find.text('確定'));
+    await tester.tap(find.widgetWithText(FilledButton, '清空'));
     await tester.pumpAndSettle();
 
     expect(find.text('還沒有占卜紀錄，去問問看吧'), findsOneWidget);

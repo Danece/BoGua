@@ -18,4 +18,7 @@ class AppColors {
 
   /// 金黃色，用於占卜結果相關的強調視覺（例如卦辭判斷、太極指標）。
   static const Color resultGold = Color(0xFFFFD700);
+
+  /// 危險／刪除相關操作（刪除、清空）的紅色。
+  static const Color danger = Color(0xFFFF5A6E);
 }

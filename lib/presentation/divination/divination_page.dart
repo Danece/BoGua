@@ -63,8 +63,21 @@ class _DivinationBodyState extends ConsumerState<_DivinationBody> {
 
   DivinationResult? _result;
 
+  /// 結果區塊的位置錨點，結果出現後自動捲過去，不用使用者自己往下滑。
+  final GlobalKey _resultKey = GlobalKey();
+
   void _handleResult(DivinationResult result) {
     setState(() => _result = result);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final resultContext = _resultKey.currentContext;
+      if (resultContext == null || !resultContext.mounted) return;
+      Scrollable.ensureVisible(
+        resultContext,
+        duration: const Duration(milliseconds: 600),
+        curve: Curves.easeOutCubic,
+      );
+    });
 
     final record = DivinationRecord(
       id: _uuid.v4(),
@@ -149,6 +162,7 @@ class _DivinationBodyState extends ConsumerState<_DivinationBody> {
           if (result != null) ...[
             const SizedBox(height: 24),
             DivinationResultView(
+              key: _resultKey,
               result: result,
               guaCi: widget.dataSource.guaCi,
               guaDetail: widget.dataSource.guaDetail,

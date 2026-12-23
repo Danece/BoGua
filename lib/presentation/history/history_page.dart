@@ -10,16 +10,19 @@ import '../../core/theme/app_text_theme.dart';
 import '../../data/models/divination_record.dart';
 import '../../data/repositories/divination_history_repository.dart';
 import '../../domain/logic/gua_calculator.dart';
+import '../shared_widgets/confirm_dialog.dart';
+import '../shared_widgets/hexagram_glyph.dart';
 
 /// 歷史紀錄列表頁。
 class HistoryPage extends ConsumerWidget {
   const HistoryPage({super.key});
 
   Future<void> _confirmClearAll(BuildContext context, WidgetRef ref) async {
-    final confirmed = await _showConfirmDialog(
+    final confirmed = await showDestructiveConfirmDialog(
       context,
       title: '清空全部紀錄',
       message: '確定要刪除所有占卜歷史紀錄嗎？此動作無法復原。',
+      confirmLabel: '清空',
     );
     if (confirmed) {
       try {
@@ -39,7 +42,10 @@ class HistoryPage extends ConsumerWidget {
         title: const Text('歷史紀錄'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.delete_sweep_outlined),
+            icon: const Icon(
+              Icons.delete_sweep_outlined,
+              color: AppColors.danger,
+            ),
             tooltip: '清空全部',
             onPressed: () => _confirmClearAll(context, ref),
           ),
@@ -77,7 +83,7 @@ class _HistoryListState extends ConsumerState<_HistoryList> {
   final Set<String> _pendingRemoval = {};
 
   Future<bool> _confirmDelete(BuildContext context) {
-    return _showConfirmDialog(
+    return showDestructiveConfirmDialog(
       context,
       title: '刪除這筆紀錄',
       message: '確定要刪除這筆占卜紀錄嗎？此動作無法復原。',
@@ -119,10 +125,20 @@ class _HistoryListState extends ConsumerState<_HistoryList> {
             alignment: Alignment.centerRight,
             padding: const EdgeInsets.symmetric(horizontal: 24),
             decoration: BoxDecoration(
-              color: Colors.redAccent.withValues(alpha: 0.15),
+              color: AppColors.danger.withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: AppColors.danger.withValues(alpha: 0.5),
+              ),
             ),
-            child: const Icon(Icons.delete_outline, color: Colors.redAccent),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.delete_outline, color: AppColors.danger),
+                SizedBox(width: 6),
+                Text('刪除', style: TextStyle(color: AppColors.danger)),
+              ],
+            ),
           ),
           child: _HistoryCard(record: record),
         );
@@ -131,13 +147,22 @@ class _HistoryListState extends ConsumerState<_HistoryList> {
   }
 }
 
+/// 歷史紀錄卡片：完整圓角細框＋由左上往右下淡出的青綠漸層，左側是
+/// 本卦的六爻圖示（動爻以金色標示），中間是卦名、時間與動爻／變卦
+/// 標籤，右側箭頭提示可點擊進入詳情。
 class _HistoryCard extends StatelessWidget {
   const _HistoryCard({required this.record});
 
   final DivinationRecord record;
 
+  static const _radius = BorderRadius.all(Radius.circular(16));
+
   @override
   Widget build(BuildContext context) {
+    final (guaName, guaSubtitle) = splitGuaName(record.benGuaName);
+    final zhiName = record.zhiGuaName == null
+        ? null
+        : splitGuaName(record.zhiGuaName!).$1;
     final movingSummary = record.dongYaoIndexes.isEmpty
         ? '無動爻'
         : '動爻：${record.dongYaoIndexes.map((i) => kYaoNames[i]).join('、')}';
@@ -145,52 +170,144 @@ class _HistoryCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: _radius,
         onTap: () => context.push('/history/${record.id}'),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
+        child: Ink(
           decoration: BoxDecoration(
-            color: AppColors.primaryGlow.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(16),
-            border: const Border(
-              left: BorderSide(color: AppColors.primaryGlow, width: 3),
+            borderRadius: _radius,
+            border: Border.all(
+              color: AppColors.primaryGlow.withValues(alpha: 0.35),
+            ),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                AppColors.primaryGlow.withValues(alpha: 0.12),
+                AppColors.backgroundDarker.withValues(alpha: 0.6),
+              ],
             ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                record.benGuaName,
-                style: AppTextTheme.guaTitleStyle.copyWith(
-                  fontSize: 22,
-                  color: AppColors.primaryGlow,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.backgroundDarker,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppColors.primaryGlow.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: HexagramGlyph(
+                    yaos: record.yaosRaw,
+                    movingIndexes: record.dongYaoIndexes.toSet(),
+                    width: 30,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                DateFormat('yyyy/MM/dd HH:mm').format(record.createdAt),
-                style: AppTextTheme.uiLabelStyle.copyWith(
-                  color: AppColors.textSecondary,
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              guaName,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextTheme.guaTitleStyle.copyWith(
+                                fontSize: 20,
+                                letterSpacing: 2,
+                                color: AppColors.primaryGlow,
+                              ),
+                            ),
+                          ),
+                          if (guaSubtitle != null) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              guaSubtitle,
+                              style: AppTextTheme.uiLabelStyle.copyWith(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.schedule,
+                            size: 13,
+                            color: AppColors.textSecondary,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            DateFormat(
+                              'yyyy/MM/dd HH:mm',
+                            ).format(record.createdAt),
+                            style: AppTextTheme.uiLabelStyle.copyWith(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _InfoTag(
+                            text: movingSummary,
+                            color: record.dongYaoIndexes.isEmpty
+                                ? AppColors.textSecondary
+                                : AppColors.resultGold,
+                          ),
+                          if (zhiName != null)
+                            _InfoTag(
+                              text: '變卦：$zhiName',
+                              color: AppColors.primaryGlow,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                movingSummary,
-                style: AppTextTheme.uiLabelStyle.copyWith(
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              if (record.zhiGuaName != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  '→ 變卦：${record.zhiGuaName}',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                ),
+                const Icon(Icons.chevron_right, color: AppColors.textSecondary),
               ],
-            ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _InfoTag extends StatelessWidget {
+  const _InfoTag({required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: AppTextTheme.uiLabelStyle.copyWith(fontSize: 12, color: color),
       ),
     );
   }
@@ -223,27 +340,3 @@ class _EmptyHistoryView extends StatelessWidget {
   }
 }
 
-Future<bool> _showConfirmDialog(
-  BuildContext context, {
-  required String title,
-  required String message,
-}) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('取消'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('確定'),
-        ),
-      ],
-    ),
-  );
-  return confirmed ?? false;
-}

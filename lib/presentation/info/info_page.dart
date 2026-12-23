@@ -6,30 +6,20 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_theme.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/repositories/divination_history_repository.dart';
+import '../shared_widgets/confirm_dialog.dart';
 
 /// 系統資訊頁：App 標題／版本、卦象資料來源說明、免責聲明、清除資料入口。
 class InfoPage extends ConsumerWidget {
   const InfoPage({super.key});
 
   Future<void> _confirmClearAll(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('清空全部紀錄'),
-        content: const Text('確定要刪除所有占卜歷史紀錄嗎？此動作無法復原。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('確定'),
-          ),
-        ],
-      ),
+    final confirmed = await showDestructiveConfirmDialog(
+      context,
+      title: '清空全部紀錄',
+      message: '確定要刪除所有占卜歷史紀錄嗎？此動作無法復原。',
+      confirmLabel: '清空',
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
 
     try {
       // 跟歷史紀錄頁共用同一個 notifier，清空後歷史頁的清單狀態也會
@@ -68,8 +58,8 @@ class InfoPage extends ConsumerWidget {
             OutlinedButton.icon(
               onPressed: () => _confirmClearAll(context, ref),
               style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.redAccent,
-                side: const BorderSide(color: Colors.redAccent, width: 1.2),
+                foregroundColor: AppColors.danger,
+                side: const BorderSide(color: AppColors.danger, width: 1.2),
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),

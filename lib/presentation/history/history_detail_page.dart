@@ -11,6 +11,7 @@ import '../../data/repositories/divination_history_repository.dart';
 import '../../domain/logic/gua_calculator.dart';
 import '../../domain/logic/yao_explainer.dart';
 import '../divination/widgets/divination_result_view.dart';
+import '../shared_widgets/confirm_dialog.dart';
 
 /// 占卜歷史紀錄詳情頁：把 [DivinationRecord] 重新組裝成
 /// [DivinationResult]，重用 [DivinationResultView] 完整重現當次占卜的
@@ -21,7 +22,7 @@ class HistoryDetailPage extends ConsumerWidget {
   final String id;
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
-    final confirmed = await _showConfirmDialog(
+    final confirmed = await showDestructiveConfirmDialog(
       context,
       title: '刪除這筆紀錄',
       message: '確定要刪除這筆占卜紀錄嗎？此動作無法復原。',
@@ -58,7 +59,7 @@ class HistoryDetailPage extends ConsumerWidget {
         actions: [
           if (record != null)
             IconButton(
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(Icons.delete_outline, color: AppColors.danger),
               tooltip: '刪除這筆紀錄',
               onPressed: () => _confirmDelete(context, ref),
             ),
@@ -240,29 +241,4 @@ class _MessageView extends StatelessWidget {
       ),
     );
   }
-}
-
-Future<bool> _showConfirmDialog(
-  BuildContext context, {
-  required String title,
-  required String message,
-}) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('取消'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('確定'),
-        ),
-      ],
-    ),
-  );
-  return confirmed ?? false;
 }

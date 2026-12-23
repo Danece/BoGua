@@ -321,6 +321,10 @@ class _DecorationLabel extends StatelessWidget {
   final String text;
   final double radius;
 
+  /// 圖案中 ●○ 之間的間距。最內層的環狀帶每格弧長約 39px，三個 11px
+  /// 的符號加上兩段間距仍要放得下，所以不能再更大。
+  static const double _letterSpacing = 2.5;
+
   /// 0° = 12 點鐘方向，順時針遞增。
   final double angleDegrees;
 
@@ -334,13 +338,19 @@ class _DecorationLabel extends StatelessWidget {
       child: Transform.rotate(
         // 文字頂端朝外（沿半徑方向），跟著這一段的角度轉，不強制轉正。
         angle: radians + math.pi / 2,
-        child: Text(
-          text,
-          style: const TextStyle(
-            fontSize: 11,
-            height: 1,
-            fontWeight: FontWeight.bold,
-            color: AppColors.primaryGlow,
+        // letterSpacing 讓 ●○ 彼此分開；它也會加在最後一個字後面，所以
+        // 左邊補同樣寬度，文字才會維持在扇形正中央。
+        child: Padding(
+          padding: const EdgeInsets.only(left: _letterSpacing),
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 11,
+              height: 1,
+              letterSpacing: _letterSpacing,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primaryGlow,
+            ),
           ),
         ),
       ),

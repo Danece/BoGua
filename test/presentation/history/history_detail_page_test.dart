@@ -160,7 +160,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('刪除這筆紀錄'), findsOneWidget);
-    await tester.tap(find.text('確定'));
+    await tester.tap(find.widgetWithText(FilledButton, '刪除'));
     await tester.pumpAndSettle();
 
     expect(find.text('歷史列表頁'), findsOneWidget);
