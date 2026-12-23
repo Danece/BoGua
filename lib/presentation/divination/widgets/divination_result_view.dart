@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -7,6 +9,7 @@ import '../../../data/models/gua_detail.dart';
 import '../../../domain/logic/gua_calculator.dart';
 import '../../../domain/logic/yao_explainer.dart';
 import '../../shared_widgets/hexagram_glyph.dart';
+import '../../shared_widgets/xian_ornaments.dart';
 
 /// 顯示一次占卜的完整結果，分成兩個層級：
 ///
@@ -155,8 +158,8 @@ class _SummaryCard extends StatelessWidget {
         ? null
         : guaScene[result.zhiGuaKey!];
 
-    return _Panel(
-      highlighted: true,
+    return JadeCard(
+      title: '占得之卦',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -222,8 +225,8 @@ class _SummaryCard extends StatelessWidget {
             ),
           ],
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
-            child: Divider(height: 1, color: Color(0x3339FFE2)),
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: CloudDivider(opacity: 0.45),
           ),
           // ── 結論 ──
           if (yaoExplanation != null)
@@ -244,12 +247,12 @@ class _QuestionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _Caption('所問之事'),
         const SizedBox(height: 4),
         Text(
-          question,
+          '「$question」',
+          textAlign: TextAlign.center,
           style: AppTextTheme.guaTitleStyle.copyWith(
             fontSize: 19,
             letterSpacing: 1,
@@ -298,7 +301,7 @@ class _SceneBlock extends StatelessWidget {
         ),
         child: Column(
           children: [
-            const _SceneTitle('卦境'),
+            const OrnateTitle('卦境'),
             const SizedBox(height: 8),
             Text(scene, style: sceneStyle, textAlign: TextAlign.center),
             if (followUp != null) ...[
@@ -309,7 +312,7 @@ class _SceneBlock extends StatelessWidget {
                 color: AppColors.resultGold.withValues(alpha: 0.6),
               ),
               const SizedBox(height: 4),
-              const _SceneTitle('走向'),
+              const OrnateTitle('走向'),
               const SizedBox(height: 8),
               Text(
                 followUp!,
@@ -326,83 +329,49 @@ class _SceneBlock extends StatelessWidget {
   }
 }
 
-/// 置中的題字：兩側漸淡的細線夾著「◆ 標題 ◆」。
-class _SceneTitle extends StatelessWidget {
-  const _SceneTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final gold = AppColors.resultGold;
-    Widget line(bool leading) => Expanded(
-          child: Container(
-            height: 1,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: leading
-                    ? [gold.withValues(alpha: 0), gold.withValues(alpha: 0.6)]
-                    : [gold.withValues(alpha: 0.6), gold.withValues(alpha: 0)],
-              ),
-            ),
-          ),
-        );
-
-    return Row(
-      children: [
-        line(true),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Text(
-            '◆  $text  ◆',
-            style: AppTextTheme.uiLabelStyle.copyWith(
-              fontSize: 12,
-              letterSpacing: 3,
-              color: gold,
-            ),
-          ),
-        ),
-        line(false),
-      ],
-    );
-  }
-}
-
-/// 在區塊四角畫 L 形框角，取代整圈邊框，讓意境區像裱框的畫。
+/// 意境區的框角：四角各一個雲捲，從雲捲沿兩邊各伸出一小段細線，像
+/// 題畫裱框的角花。
 class _CornerFramePainter extends CustomPainter {
   const _CornerFramePainter({required this.color});
 
   final Color color;
 
-  static const double _arm = 16;
+  static const double _arm = 22;
+  static const double _curl = 5;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
-      ..strokeWidth = 1.5
+      ..strokeWidth = 1.3
       ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.square;
+      ..strokeCap = StrokeCap.round;
     final w = size.width;
     final h = size.height;
-    final path = Path()
-      // 左上
-      ..moveTo(0, _arm)
-      ..lineTo(0, 0)
-      ..lineTo(_arm, 0)
-      // 右上
-      ..moveTo(w - _arm, 0)
-      ..lineTo(w, 0)
-      ..lineTo(w, _arm)
-      // 右下
-      ..moveTo(w, h - _arm)
-      ..lineTo(w, h)
-      ..lineTo(w - _arm, h)
-      // 左下
-      ..moveTo(_arm, h)
-      ..lineTo(0, h)
-      ..lineTo(0, h - _arm);
-    canvas.drawPath(path, paint);
+    const c = _curl;
+    // 每個角：雲捲中心、兩條細線的方向（沿水平邊、沿垂直邊）、起捲角度。
+    final corners = [
+      (const Offset(c, c), 1.0, 1.0, math.pi * 1.25),
+      (Offset(w - c, c), -1.0, 1.0, math.pi * 1.75),
+      (Offset(w - c, h - c), -1.0, -1.0, math.pi * 0.25),
+      (Offset(c, h - c), 1.0, -1.0, math.pi * 0.75),
+    ];
+    for (final (center, dx, dy, angle) in corners) {
+      drawCloudCurl(canvas, paint, center, c, turns: 1.3, startAngle: angle);
+      final edgeY = center.dy - dy * c;
+      final edgeX = center.dx - dx * c;
+      canvas
+        ..drawLine(
+          Offset(center.dx + dx * c, edgeY),
+          Offset(center.dx + dx * _arm, edgeY),
+          paint,
+        )
+        ..drawLine(
+          Offset(edgeX, center.dy + dy * c),
+          Offset(edgeX, center.dy + dy * _arm),
+          paint,
+        );
+    }
   }
 
   @override
@@ -436,7 +405,14 @@ class _HexagramTile extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        HexagramGlyph(yaos: yaos, movingIndexes: movingIndexes, width: 48),
+        HexagramSeal(
+          size: 72,
+          child: HexagramGlyph(
+            yaos: yaos,
+            movingIndexes: movingIndexes,
+            width: 44,
+          ),
+        ),
         const SizedBox(height: 8),
         Text(
           name,
@@ -663,7 +639,8 @@ class _GuaDetailCardState extends State<_GuaDetailCard> {
       '上卦 ${widget.trigramSymbols[0]}　下卦 ${widget.trigramSymbols[1]}',
     ].join('　');
 
-    return _Panel(
+    return JadeFrame(
+      emphasis: 0.45,
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -672,10 +649,11 @@ class _GuaDetailCardState extends State<_GuaDetailCard> {
           Material(
             type: MaterialType.transparency,
             child: InkWell(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(JadeFrame.radius),
               onTap: () => setState(() => _expanded = !_expanded),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+                // 左右留出玉牌四角雲頭的位置。
+                padding: const EdgeInsets.fromLTRB(26, 16, 22, 16),
                 child: Row(
                   children: [
                     Expanded(
@@ -720,7 +698,7 @@ class _GuaDetailCardState extends State<_GuaDetailCard> {
             alignment: Alignment.topCenter,
             child: _expanded
                 ? Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
                     child: _GuaDetailBody(
                       guaCi: widget.guaCi,
                       detail: detail,
@@ -899,14 +877,7 @@ class _DetailBlock extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 3,
-                height: 14,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryGlow,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+              const CloudCurlMark(size: 14, color: AppColors.primaryGlow),
               const SizedBox(width: 8),
               Text(
                 title,
@@ -936,44 +907,6 @@ class _DetailBlock extends StatelessWidget {
 }
 
 // ───────────────────────── 共用小元件 ─────────────────────────
-
-/// 結果畫面的卡片外框。[highlighted] 的結論卡用較亮的邊框與漸層。
-class _Panel extends StatelessWidget {
-  const _Panel({
-    required this.child,
-    this.highlighted = false,
-    this.padding = const EdgeInsets.all(16),
-  });
-
-  final Widget child;
-  final bool highlighted;
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.primaryGlow.withValues(
-            alpha: highlighted ? 0.55 : 0.25,
-          ),
-          width: highlighted ? 1.2 : 1,
-        ),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            AppColors.primaryGlow.withValues(alpha: highlighted ? 0.12 : 0.06),
-            AppColors.backgroundDarker.withValues(alpha: 0.6),
-          ],
-        ),
-      ),
-      child: child,
-    );
-  }
-}
 
 class _Caption extends StatelessWidget {
   const _Caption(this.text);

@@ -13,6 +13,7 @@ import '../../domain/logic/yao_explainer.dart';
 import '../divination/widgets/divination_result_view.dart';
 import '../shared_widgets/accuracy_stars.dart';
 import '../shared_widgets/confirm_dialog.dart';
+import '../shared_widgets/xian_ornaments.dart';
 
 /// 占卜歷史紀錄詳情頁：把 [DivinationRecord] 重新組裝成
 /// [DivinationResult]，重用 [DivinationResultView] 完整重現當次占卜的
@@ -122,7 +123,7 @@ class _RecordDetailBody extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _ReviewCard(record: record),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
               DivinationResultView(
                 result: result,
                 question: record.question,
@@ -249,27 +250,21 @@ class _ReviewCard extends ConsumerWidget {
     final accuracy = record.accuracy;
     final note = record.note;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.resultGold.withValues(alpha: 0.4)),
-        color: AppColors.resultGold.withValues(alpha: 0.05),
-      ),
+    // 金色玉牌：跟青綠色的占卜結果區分開，一眼看出這是事後的回評。
+    return JadeCard(
+      title: '事後回評',
+      color: AppColors.resultGold,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.fact_check_outlined,
-                size: 18,
-                color: AppColors.resultGold,
-              ),
+              const CloudCurlMark(size: 14),
               const SizedBox(width: 8),
               Text(
-                '回評準確度',
+                '準確度',
                 style: AppTextTheme.uiLabelStyle.copyWith(
+                  letterSpacing: 2,
                   color: AppColors.resultGold,
                   fontWeight: FontWeight.bold,
                 ),
@@ -285,13 +280,17 @@ class _ReviewCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 8),
-          AccuracyStars(
-            value: accuracy,
-            size: 32,
-            onChanged: (value) =>
-                _save(context, ref, accuracy: value, note: note),
+          Center(
+            child: AccuracyStars(
+              value: accuracy,
+              size: 32,
+              onChanged: (value) =>
+                  _save(context, ref, accuracy: value, note: note),
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          const CloudDivider(color: AppColors.resultGold, opacity: 0.35),
+          const SizedBox(height: 4),
           InkWell(
             borderRadius: BorderRadius.circular(8),
             onTap: () => _editNote(context, ref),

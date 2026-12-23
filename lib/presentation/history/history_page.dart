@@ -13,6 +13,7 @@ import '../../domain/logic/gua_calculator.dart';
 import '../shared_widgets/accuracy_stars.dart';
 import '../shared_widgets/confirm_dialog.dart';
 import '../shared_widgets/hexagram_glyph.dart';
+import '../shared_widgets/xian_ornaments.dart';
 
 /// 歷史紀錄列表頁。
 class HistoryPage extends ConsumerWidget {
@@ -127,7 +128,7 @@ class _HistoryListState extends ConsumerState<_HistoryList> {
             padding: const EdgeInsets.symmetric(horizontal: 24),
             decoration: BoxDecoration(
               color: AppColors.danger.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(JadeFrame.radius),
               border: Border.all(
                 color: AppColors.danger.withValues(alpha: 0.5),
               ),
@@ -148,15 +149,15 @@ class _HistoryListState extends ConsumerState<_HistoryList> {
   }
 }
 
-/// 歷史紀錄卡片：完整圓角細框＋由左上往右下淡出的青綠漸層，左側是
-/// 本卦的六爻圖示（動爻以金色標示），中間是卦名、時間與動爻／變卦
-/// 標籤，右側箭頭提示可點擊進入詳情。
+/// 歷史紀錄卡片：玉牌框（四角雲頭），左側是蓋印般的本卦六爻圖示（動爻
+/// 以金色標示），中間是卦名、所問、時間與動爻／變卦標籤，右側箭頭提示
+/// 可點擊進入詳情。
 class _HistoryCard extends StatelessWidget {
   const _HistoryCard({required this.record});
 
   final DivinationRecord record;
 
-  static const _radius = BorderRadius.all(Radius.circular(16));
+  static const _radius = BorderRadius.all(Radius.circular(JadeFrame.radius));
 
   @override
   Widget build(BuildContext context) {
@@ -168,41 +169,21 @@ class _HistoryCard extends StatelessWidget {
         ? '無動爻'
         : '動爻：${record.dongYaoIndexes.map((i) => kYaoNames[i]).join('、')}';
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: _radius,
-        onTap: () => context.push('/history/${record.id}'),
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: _radius,
-            border: Border.all(
-              color: AppColors.primaryGlow.withValues(alpha: 0.35),
-            ),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                AppColors.primaryGlow.withValues(alpha: 0.12),
-                AppColors.backgroundDarker.withValues(alpha: 0.6),
-              ],
-            ),
-          ),
+    return JadeFrame(
+      emphasis: 0.7,
+      padding: EdgeInsets.zero,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: _radius,
+          onTap: () => context.push('/history/${record.id}'),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+            // 四周留出玉牌四角雲頭的位置。
+            padding: const EdgeInsets.fromLTRB(22, 20, 14, 20),
             child: Row(
               children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: AppColors.backgroundDarker,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: AppColors.primaryGlow.withValues(alpha: 0.25),
-                    ),
-                  ),
+                HexagramSeal(
+                  size: 60,
                   child: HexagramGlyph(
                     yaos: record.yaosRaw,
                     movingIndexes: record.dongYaoIndexes.toSet(),
@@ -263,9 +244,8 @@ class _HistoryCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            DateFormat(
-                              'yyyy/MM/dd HH:mm',
-                            ).format(record.createdAt),
+                            DateFormat('yyyy/MM/dd HH:mm')
+                                .format(record.createdAt),
                             style: AppTextTheme.uiLabelStyle.copyWith(
                               fontSize: 12,
                               color: AppColors.textSecondary,
@@ -342,24 +322,42 @@ class _EmptyHistoryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.auto_awesome_outlined,
-            size: 64,
-            color: AppColors.textSecondary,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            '還沒有占卜紀錄，去問問看吧',
-            style: AppTextTheme.uiLabelStyle.copyWith(
-              color: AppColors.textSecondary,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 兩朵祥雲上下錯開，像空中飄過的雲。
+            Align(
+              alignment: const Alignment(-0.3, 0),
+              child: CloudGlyph(
+                width: 110,
+                color: AppColors.primaryGlow.withValues(alpha: 0.55),
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 6),
+            Align(
+              alignment: const Alignment(0.35, 0),
+              child: CloudGlyph(
+                width: 80,
+                flip: true,
+                color: AppColors.resultGold.withValues(alpha: 0.5),
+              ),
+            ),
+            const SizedBox(height: 24),
+            const CloudDivider(opacity: 0.35),
+            const SizedBox(height: 16),
+            Text(
+              '還沒有占卜紀錄，去問問看吧',
+              style: AppTextTheme.guaCiStyle.copyWith(
+                fontSize: 16,
+                letterSpacing: 1,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
-

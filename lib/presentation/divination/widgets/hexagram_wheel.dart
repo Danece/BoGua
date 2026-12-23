@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_theme.dart';
@@ -46,8 +47,15 @@ enum _WheelStatus { idle, spinning, result }
 class HexagramWheelState extends State<HexagramWheel>
     with TickerProviderStateMixin {
   static const int _ringCount = 6;
-  static const Duration _spinDuration = Duration(seconds: 9);
+
+  /// 最內層（初爻）先停，往外每層多轉 [_spinStagger]，最外層（上爻）最後
+  /// 停下，像由下而上逐爻成卦。最外層總長 = 4.5s + 5 × 0.9s = 9s。
+  static const Duration _firstStopDuration = Duration(milliseconds: 4500);
+  static const Duration _spinStagger = Duration(milliseconds: 900);
   static const Duration _resetDuration = Duration(milliseconds: 300);
+
+  /// 單層停下時「閃光 → 漣漪 → 餘光」的動畫長度。
+  static const Duration _glowDuration = Duration(milliseconds: 1100);
 
   /// 轉盤最大直徑的上限（邏輯像素），依螢幕寬度自適應但不超過這個值。
   static const double _maxDiameter = 350;
@@ -69,15 +77,42 @@ class HexagramWheelState extends State<HexagramWheel>
     const AlwaysStoppedAnimation<double>(0),
   );
 
+  /// 每層停下時的發光動畫（0→1 播一次，停在 1 代表保留餘光）。
+  late final List<AnimationController> _glowControllers = List.generate(
+    _ringCount,
+    (_) => AnimationController(vsync: this, duration: _glowDuration),
+  );
+
+  /// 所有發光共用的整體透明度；重置時淡出，避免發光倒著重播一次閃光。
+  late final AnimationController _glowFade = AnimationController(
+    vsync: this,
+    duration: _resetDuration,
+    value: 1,
+  );
+
+  /// 各層停下時落在指標下方那一格的起始角度（螢幕座標，0° = 12 點鐘、
+  /// 順時針），在該層停下的瞬間記錄，重置旋轉時不會跟著滑動。
+  final List<double> _selectedStartDegrees = List.filled(_ringCount, 0);
+
   _WheelStatus _status = _WheelStatus.idle;
+
+  /// 轉盤轉了 [rotationDegrees] 之後，指標下方那一格的起始角度。用與
+  /// [angleToSegmentIndex] 相同的換算，保證亮起的格子就是實際被選中、
+  /// 用來計算結果的那一格。
+  static double _selectedStartFor(double rotationDegrees) =>
+      angleToSegmentIndex(rotationDegrees) * 60.0 + rotationDegrees;
 
   @override
   void dispose() {
-    for (final controller in _controllers) {
+    for (final controller in [..._controllers, ..._glowControllers]) {
       controller.dispose();
     }
+    _glowFade.dispose();
     super.dispose();
   }
+
+  Duration _spinDurationFor(int ring) =>
+      _firstStopDuration + _spinStagger * (_ringCount - 1 - ring);
 
   Future<void> _startSpin() async {
     if (_status != _WheelStatus.idle) return;
@@ -87,22 +122,34 @@ class HexagramWheelState extends State<HexagramWheel>
     final animations = <Animation<double>>[];
     for (var i = 0; i < _ringCount; i++) {
       final controller = _controllers[i]
-        ..duration = _spinDuration
+        ..duration = _spinDurationFor(i)
         ..reset();
+      _glowControllers[i].value = 0;
       final direction = random.nextBool() ? 1.0 : -1.0;
-      final delta = direction * random.nextDouble() * 3600;
+      // 轉得越久的層圈數也越多，停下前的減速看起來才一致。
+      final turns = 4 + random.nextDouble() * 4 + (_ringCount - 1 - i) * 0.6;
+      final delta = direction * turns * 360;
       final animation =
           Tween<double>(
             begin: _currentAngles[i],
             end: _currentAngles[i] + delta,
           ).animate(
-            CurvedAnimation(parent: controller, curve: Curves.easeOut),
+            CurvedAnimation(parent: controller, curve: Curves.easeOutQuart),
           );
       animations.add(animation);
     }
+    _glowFade.value = 1;
     setState(() => _ringAnimations = animations);
 
-    await Future.wait(_controllers.map((controller) => controller.forward()));
+    await Future.wait([
+      for (var i = 0; i < _ringCount; i++)
+        _controllers[i].forward().then((_) {
+          if (!mounted) return;
+          _selectedStartDegrees[i] = _selectedStartFor(animations[i].value);
+          HapticFeedback.lightImpact();
+          _glowControllers[i].forward(from: 0);
+        }),
+    ]);
     if (!mounted) return;
 
     for (var i = 0; i < _ringCount; i++) {
@@ -129,12 +176,17 @@ class HexagramWheelState extends State<HexagramWheel>
     }
     setState(() => _ringAnimations = animations);
 
-    await Future.wait(_controllers.map((controller) => controller.forward()));
+    await Future.wait([
+      ..._controllers.map((controller) => controller.forward()),
+      _glowFade.reverse(),
+    ]);
     if (!mounted) return;
 
     for (var i = 0; i < _ringCount; i++) {
       _currentAngles[i] = 0;
+      _glowControllers[i].value = 0;
     }
+    _glowFade.value = 1;
     setState(() => _status = _WheelStatus.idle);
     widget.onReset?.call();
   }
@@ -194,6 +246,33 @@ class HexagramWheelState extends State<HexagramWheel>
                     ),
                   );
                 },
+              ),
+            // 各層停下時的發光：不隨轉盤旋轉，疊在所有轉盤層之上、中央
+            // 按鈕之下，只照亮該層露出的環狀帶。
+            for (var ring = 0; ring < _ringCount; ring++)
+              IgnorePointer(
+                child: RepaintBoundary(
+                  child: AnimatedBuilder(
+                    animation: Listenable.merge([
+                      _glowControllers[ring],
+                      _glowFade,
+                    ]),
+                    builder: (context, _) => CustomPaint(
+                      size: Size(diameter, diameter),
+                      painter: _RingGlowPainter(
+                        progress: _glowControllers[ring].value,
+                        opacity: _glowFade.value,
+                        selectedStartDegrees: _selectedStartDegrees[ring],
+                        outerRadius: diameter * RingLayer.layerRatios[ring] / 2,
+                        innerRadius: diameter *
+                            (ring + 1 < _ringCount
+                                ? RingLayer.layerRatios[ring + 1]
+                                : _centerButtonRatio) /
+                            2,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             RepaintBoundary(
               child: _CenterButton(
@@ -364,6 +443,156 @@ class _DecorationLabel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 單層轉盤停下時的發光效果，畫在該層露出的環狀帶上（[innerRadius]～
+/// [outerRadius]）：
+/// - 前 25%：金光快速亮起到最強（閃光）。
+/// - 之後：亮度回落到約 35% 的餘光並一直保留，標示這一爻已定。
+/// - 同時有一道漣漪從外緣往外擴散並淡出。
+/// [opacity] 是整體透明度，重置時由外部淡出。
+class _RingGlowPainter extends CustomPainter {
+  const _RingGlowPainter({
+    required this.progress,
+    required this.opacity,
+    required this.outerRadius,
+    required this.innerRadius,
+    required this.selectedStartDegrees,
+  });
+
+  final double progress;
+  final double opacity;
+  final double outerRadius;
+  final double innerRadius;
+
+  /// 被選中那一格的起始角度（0° = 12 點鐘、順時針），整格佔 60°。
+  final double selectedStartDegrees;
+
+  static const double _peakAt = 0.25;
+  static const double _sustain = 0.35;
+  static const double _rippleDistance = 16;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress <= 0 || opacity <= 0) return;
+    final center = size.center(Offset.zero);
+    final t = progress.clamp(0.0, 1.0);
+
+    final rise = (t / _peakAt).clamp(0.0, 1.0);
+    final flash = t < _peakAt
+        ? Curves.easeOut.transform(rise)
+        : 1 - Curves.easeOut.transform((t - _peakAt) / (1 - _peakAt));
+    final intensity =
+        ((_sustain * rise + (1 - _sustain) * flash) * opacity).clamp(0.0, 1.0);
+    final gold = AppColors.resultGold;
+
+    // 環狀帶整片淡淡染金。
+    final band = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addOval(Rect.fromCircle(center: center, radius: outerRadius))
+      ..addOval(Rect.fromCircle(center: center, radius: innerRadius));
+    canvas.drawPath(
+      band,
+      Paint()..color = gold.withValues(alpha: 0.08 * intensity),
+    );
+
+    // 被選中的那一格：以 screen 混合整格提亮（底下的 ●○ 仍看得清楚），
+    // 再沿格子輪廓描一圈發光金邊。
+    final startRad = (selectedStartDegrees - 90) * math.pi / 180;
+    const sweepRad = math.pi / 3;
+    final cell = Path()
+      ..arcTo(
+        Rect.fromCircle(center: center, radius: outerRadius),
+        startRad,
+        sweepRad,
+        true,
+      )
+      ..arcTo(
+        Rect.fromCircle(center: center, radius: innerRadius),
+        startRad + sweepRad,
+        -sweepRad,
+        false,
+      )
+      ..close();
+    canvas
+      ..drawPath(
+        cell,
+        Paint()
+          ..blendMode = BlendMode.screen
+          ..color = Color.lerp(gold, Colors.white, flash * 0.5)!
+              .withValues(alpha: 0.55 * intensity),
+      )
+      ..drawPath(
+        cell,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..strokeJoin = StrokeJoin.round
+          ..color = gold.withValues(alpha: 0.85 * intensity)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2 + 4 * intensity),
+      )
+      ..drawPath(
+        cell,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..strokeJoin = StrokeJoin.round
+          ..color = gold.withValues(alpha: intensity),
+      );
+
+    // 外緣：模糊光暈 + 清晰金線。
+    canvas
+      ..drawCircle(
+        center,
+        outerRadius,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4
+          ..color = gold.withValues(alpha: 0.9 * intensity)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2 + 6 * intensity),
+      )
+      ..drawCircle(
+        center,
+        outerRadius,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = Color.lerp(gold, Colors.white, flash * 0.6)!
+              .withValues(alpha: intensity),
+      );
+
+    // 內緣也帶一點光，讓整條環帶被「框」起來。
+    canvas.drawCircle(
+      center,
+      innerRadius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = gold.withValues(alpha: 0.5 * intensity),
+    );
+
+    // 漣漪：從外緣往外擴散、逐漸變細變淡，播完就消失。
+    if (t < 1) {
+      final ripple = Curves.easeOutCubic.transform(t);
+      canvas.drawCircle(
+        center,
+        outerRadius + _rippleDistance * ripple,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5 * (1 - ripple) + 0.5
+          ..color = gold.withValues(alpha: 0.7 * (1 - ripple) * opacity)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingGlowPainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.opacity != opacity ||
+      oldDelegate.outerRadius != outerRadius ||
+      oldDelegate.innerRadius != innerRadius ||
+      oldDelegate.selectedStartDegrees != selectedStartDegrees;
 }
 
 /// 畫 3 條穿過圓心、分別旋轉 0°／60°／120° 的直徑線（合計 6 條放射狀

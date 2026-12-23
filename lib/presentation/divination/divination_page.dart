@@ -6,11 +6,13 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_theme.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/datasources/gua_data_source.dart';
 import '../../data/models/divination_record.dart';
 import '../../data/repositories/divination_history_repository.dart';
 import '../../domain/logic/gua_calculator.dart';
 import '../../domain/logic/yao_explainer.dart';
+import '../shared_widgets/xian_ornaments.dart';
 import 'widgets/divination_result_view.dart';
 import 'widgets/hexagram_wheel.dart';
 
@@ -162,14 +164,16 @@ class _DivinationBodyState extends ConsumerState<_DivinationBody> {
           const _TitleSection(),
           const SizedBox(height: 16),
           const _InstructionPanel(),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           _QuestionField(
             controller: _questionController,
             // 結果出來後鎖定問題，避免使用者誤以為改字會改變結果；
             // 按中央「重置」後才會清空並重新開放輸入。
             enabled: result == null,
           ),
-          const SizedBox(height: 40),
+          const SizedBox(height: 16),
+          const CloudDivider(opacity: 0.45),
+          const SizedBox(height: 24),
           Center(
             child: ConstrainedBox(
               // 限制最大寬度，避免在平板／桌面等寬螢幕下 AspectRatio(1)
@@ -213,18 +217,39 @@ class _TitleSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 標題兩側各一朵祥雲，雲尾往外飄。
     return Column(
       children: [
-        Text(
-          '道標',
-          style: AppTextTheme.guaTitleStyle.copyWith(
-            color: AppColors.primaryGlow,
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CloudGlyph(
+              width: 64,
+              flip: true,
+              color: AppColors.primaryGlow.withValues(alpha: 0.5),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              '道標',
+              style: AppTextTheme.guaTitleStyle.copyWith(
+                letterSpacing: 6,
+                color: AppColors.resultGold,
+                shadows: AppGlow.shadow(AppColors.resultGold).cast<Shadow>(),
+              ),
+            ),
+            const SizedBox(width: 12),
+            CloudGlyph(
+              width: 64,
+              color: AppColors.primaryGlow.withValues(alpha: 0.5),
+            ),
+          ],
         ),
         const SizedBox(height: 4),
         Text(
           '心誠則靈',
-          style: AppTextTheme.uiLabelStyle.copyWith(
+          style: AppTextTheme.guaCiStyle.copyWith(
+            fontSize: 14,
+            letterSpacing: 4,
             color: AppColors.textSecondary,
           ),
         ),
@@ -233,7 +258,7 @@ class _TitleSection extends StatelessWidget {
   }
 }
 
-/// 所問之事的輸入框（選填）。
+/// 所問之事（選填）：寫在一塊題著「所問之事」的玉牌上。
 class _QuestionField extends StatelessWidget {
   const _QuestionField({required this.controller, required this.enabled});
 
@@ -242,62 +267,77 @@ class _QuestionField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      enabled: enabled,
-      maxLength: 60,
-      maxLines: null,
-      textInputAction: TextInputAction.done,
-      onTapOutside: (_) => FocusScope.of(context).unfocus(),
-      style: AppTextTheme.uiLabelStyle.copyWith(
-        fontSize: 15,
-        color: AppColors.textPrimary,
-      ),
-      decoration: InputDecoration(
-        labelText: '所問之事（選填）',
-        hintText: '例如：這次轉職是否順利？',
-        prefixIcon: const Icon(Icons.edit_note, color: AppColors.primaryGlow),
-        counterStyle: const TextStyle(color: AppColors.textSecondary),
-        filled: true,
-        fillColor: AppColors.primaryGlow.withValues(alpha: 0.05),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: AppColors.primaryGlow.withValues(alpha: 0.35),
-          ),
+    return JadeCard(
+      title: '所問之事',
+      emphasis: enabled ? 1 : 0.5,
+      padding: const EdgeInsets.fromLTRB(22, 22, 22, 8),
+      child: TextField(
+        controller: controller,
+        enabled: enabled,
+        maxLength: 60,
+        maxLines: null,
+        textAlign: TextAlign.center,
+        textInputAction: TextInputAction.done,
+        onTapOutside: (_) => FocusScope.of(context).unfocus(),
+        style: AppTextTheme.guaCiStyle.copyWith(
+          fontSize: 17,
+          height: 1.6,
+          color: AppColors.textPrimary,
         ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.primaryGlow),
-        ),
-        disabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: AppColors.primaryGlow.withValues(alpha: 0.15),
+        decoration: InputDecoration(
+          hintText: '選填，例如：這次轉職是否順利？',
+          hintStyle: AppTextTheme.uiLabelStyle.copyWith(
+            color: AppColors.textSecondary.withValues(alpha: 0.7),
           ),
+          counterStyle: const TextStyle(color: AppColors.textSecondary),
+          isDense: true,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
         ),
       ),
     );
   }
 }
 
+/// 使用說明：收合的玉牌，點開後看占問步驟。
 class _InstructionPanel extends StatelessWidget {
   const _InstructionPanel();
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: ExpansionTile(
-        title: Text('使用說明', style: AppTextTheme.uiLabelStyle),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        expandedCrossAxisAlignment: CrossAxisAlignment.start,
-        children: const [
-          Text(
-            '誠心默念所求之事，點擊中央『問』字開始占卜，靜待六爻顯現',
-            style: AppTextTheme.guaCiStyle,
+    return JadeFrame(
+      emphasis: 0.5,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      // 外框有半透明底色，點擊水波紋要畫在自己的 Material 上。
+      child: Material(
+        type: MaterialType.transparency,
+        child: ExpansionTile(
+          shape: const Border(),
+          collapsedShape: const Border(),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+          iconColor: AppColors.primaryGlow,
+          collapsedIconColor: AppColors.textSecondary,
+          title: Row(
+            children: [
+              const CloudCurlMark(size: 16),
+              const SizedBox(width: 10),
+              Text(
+                '使用說明',
+                style: AppTextTheme.uiLabelStyle.copyWith(letterSpacing: 2),
+              ),
+            ],
           ),
-        ],
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          children: const [
+            Text(
+              '誠心默念所求之事，點擊中央『問』字開始占卜，靜待六爻顯現',
+              style: AppTextTheme.guaCiStyle,
+            ),
+          ],
+        ),
       ),
     );
   }
